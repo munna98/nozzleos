@@ -5,6 +5,7 @@ interface FuelBreakdownSummaryProps {
     fuelBreakdown: Array<{
         fuelName: string
         quantityInLiters: number
+        testQty?: number
         amount: number
     }>
 }
@@ -37,9 +38,16 @@ export function FuelBreakdownSummary({ fuelBreakdown }: FuelBreakdownSummaryProp
                             key={fuel.fuelName}
                             className="flex flex-col gap-2 p-4 rounded-lg border bg-muted/30"
                         >
-                            <Badge variant="outline" className="font-semibold w-fit">
-                                {fuel.fuelName}
-                            </Badge>
+                            <div className="flex items-center justify-between gap-2">
+                                <Badge variant="outline" className="font-semibold w-fit">
+                                    {fuel.fuelName}
+                                </Badge>
+                                {(fuel.testQty ?? 0) > 0 && (
+                                    <span className="text-xs text-muted-foreground font-mono">
+                                        Test: {formatQuantity(fuel.testQty!)} L
+                                    </span>
+                                )}
+                            </div>
                             <div className="flex items-end justify-between gap-3">
                                 <div className="flex flex-col">
                                     <span className="text-xs text-muted-foreground">Quantity</span>

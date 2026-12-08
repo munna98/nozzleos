@@ -11,6 +11,7 @@ import {
 interface FuelBreakdown {
     fuelName: string
     quantityInLiters: number
+    testQty?: number
     amount: number
 }
 
@@ -42,6 +43,7 @@ export function FuelBreakdownCard({ fuelBreakdown }: FuelBreakdownCardProps) {
                         <TableRow>
                             <TableHead className="h-8">Fuel Type</TableHead>
                             <TableHead className="h-8 text-right">Quantity (L)</TableHead>
+                            <TableHead className="h-8 text-right">Test Qty (L)</TableHead>
                             <TableHead className="h-8 text-right">Amount</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -51,6 +53,9 @@ export function FuelBreakdownCard({ fuelBreakdown }: FuelBreakdownCardProps) {
                                 <TableCell className="py-2">{fuel.fuelName}</TableCell>
                                 <TableCell className="py-2 text-right font-mono">
                                     {fuel.quantityInLiters.toFixed(2)}
+                                </TableCell>
+                                <TableCell className={`py-2 text-right font-mono ${(fuel.testQty || 0) === 0 ? 'text-muted-foreground' : ''}`}>
+                                    {(fuel.testQty || 0).toFixed(2)}
                                 </TableCell>
                                 <TableCell className="py-2 text-right font-medium">
                                     {formatCurrency(fuel.amount)}

@@ -926,6 +926,7 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
     let totalShifts = 0
     let totalDutyHours = 0
     let totalFuelSales = 0
+    let totalTestQty = 0
     let totalProductSales = 0
     let totalSales = 0
     let totalCollected = 0
@@ -937,6 +938,7 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
         const shiftsCount = st.shifts?.length || 0
         const dutyHrs = Number(st.totals?.totalDutyHours || 0)
         const fuelSales = Number(st.totals?.totalFuelSales || 0)
+        const testQty = Number(st.totals?.totalTestQty || 0)
         const prodSales = Number(st.totals?.totalProductSales || 0)
         const sales = Number(st.totals?.totalSales || fuelSales + prodSales)
         const collected = Number(st.totals?.totalPaymentsCollected || 0)
@@ -945,6 +947,7 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
         totalShifts += shiftsCount
         totalDutyHours += dutyHrs
         totalFuelSales += fuelSales
+        totalTestQty += testQty
         totalProductSales += prodSales
         totalSales += sales
         totalCollected += collected
@@ -968,6 +971,7 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
             shiftsCount.toString(),
             `${dutyHrs.toFixed(1)}h`,
             formatCurrency(fuelSales),
+            formatNumber(testQty),
             formatCurrency(prodSales),
             formatCurrency(sales),
             formatCurrency(collected),
@@ -1002,6 +1006,7 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
                 "Shifts",
                 "Duty Hours",
                 "Fuel Sales (Rs.)",
+                "Test Qty (L)",
                 "Product Sales (Rs.)",
                 "Total Sales (Rs.)",
                 "Collected (Rs.)",
@@ -1009,13 +1014,14 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
                 "Status",
             ],
         ],
-        body: staffRows.map((r) => r.slice(0, 9)),
+        body: staffRows.map((r) => r.slice(0, 10)),
         foot: [
             [
                 "Total",
                 totalShifts.toString(),
                 `${totalDutyHours.toFixed(1)}h`,
                 formatCurrency(totalFuelSales),
+                formatNumber(totalTestQty),
                 formatCurrency(totalProductSales),
                 formatCurrency(totalSales),
                 formatCurrency(totalCollected),
@@ -1029,19 +1035,20 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
         alternateRowStyles: COMMON_ALT_ROW_STYLES,
         footStyles: COMMON_FOOT_STYLES,
         columnStyles: {
-            0: { halign: "left", cellWidth: 46 },
-            1: { halign: "center", cellWidth: 18 },
-            2: { halign: "right", cellWidth: 24 },
-            3: { halign: "right", cellWidth: 34 },
-            4: { halign: "right", cellWidth: 32 },
-            5: { halign: "right", cellWidth: 36 },
-            6: { halign: "right", cellWidth: 36 },
-            7: { halign: "right", cellWidth: 28 },
-            8: { halign: "center", cellWidth: 15 },
+            0: { halign: "left", cellWidth: 38 },
+            1: { halign: "center", cellWidth: 14 },
+            2: { halign: "right", cellWidth: 20 },
+            3: { halign: "right", cellWidth: 32 },
+            4: { halign: "right", cellWidth: 22 },
+            5: { halign: "right", cellWidth: 30 },
+            6: { halign: "right", cellWidth: 33 },
+            7: { halign: "right", cellWidth: 33 },
+            8: { halign: "right", cellWidth: 29 },
+            9: { halign: "center", cellWidth: 18 },
         },
         didParseCell: (data) => {
-            if (data.section === "body" && data.column.index === 7) {
-                const rawDiff = staffRows[data.row.index]?.[9] as number
+            if (data.section === "body" && data.column.index === 8) {
+                const rawDiff = staffRows[data.row.index]?.[10] as number
                 if (typeof rawDiff === "number") {
                     if (rawDiff < -0.01) {
                         data.cell.styles.textColor = RED_NEGATIVE
@@ -1051,7 +1058,7 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
                         data.cell.styles.fontStyle = "bold"
                     }
                 }
-            } else if (data.section === "foot" && data.column.index === 7) {
+            } else if (data.section === "foot" && data.column.index === 8) {
                 if (totalDifference < -0.01) {
                     data.cell.styles.textColor = RED_NEGATIVE
                 } else if (totalDifference > 0.01) {
@@ -1070,6 +1077,7 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
         currentY = addSectionTitle(doc, "Detailed Shift Records", currentY, pageHeight)
 
         let detFuel = 0
+        let detTestQty = 0
         let detProd = 0
         let detSales = 0
         let detCollected = 0
@@ -1078,13 +1086,15 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
         const detRows = detailedShiftsList.map((sh) => {
             const startDate = sh.startTime ? new Date(sh.startTime) : null
             const durationHrs = Number(sh.dutyHours || 0)
-            const fuel = Number(sh.fuelSales || 0)
-            const prod = Number(sh.productSales || 0)
-            const sales = Number(sh.totalSales || fuel + prod)
-            const coll = Number(sh.totalPaymentCollected || 0)
-            const diff = Number(sh.difference || coll - sales)
+            const fuel = Number(sh.totalFuelSales ?? sh.fuelSales ?? 0)
+            const testQty = Number(sh.totalTestQty || 0)
+            const prod = Number(sh.totalProductSales ?? sh.productSales ?? 0)
+            const sales = Number(sh.totalSales ?? fuel + prod)
+            const coll = Number(sh.totalPaymentsCollected ?? sh.totalPaymentCollected ?? 0)
+            const diff = Number(sh.difference ?? coll - sales)
 
             detFuel += fuel
+            detTestQty += testQty
             detProd += prod
             detSales += sales
             detCollected += coll
@@ -1102,6 +1112,7 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
                 typeStr,
                 `${durationHrs.toFixed(1)}h`,
                 formatCurrency(fuel),
+                formatNumber(testQty),
                 formatCurrency(prod),
                 formatCurrency(sales),
                 formatCurrency(coll),
@@ -1121,6 +1132,7 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
                     "Type",
                     "Hours",
                     "Fuel (Rs.)",
+                    "Test (L)",
                     "Prod (Rs.)",
                     "Total (Rs.)",
                     "Collected (Rs.)",
@@ -1128,7 +1140,7 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
                     "Status",
                 ],
             ],
-            body: detRows.map((r) => r.slice(0, 11)),
+            body: detRows.map((r) => r.slice(0, 12)),
             foot: [
                 [
                     "Total",
@@ -1137,6 +1149,7 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
                     "",
                     "",
                     formatCurrency(detFuel),
+                    formatNumber(detTestQty),
                     formatCurrency(detProd),
                     formatCurrency(detSales),
                     formatCurrency(detCollected),
@@ -1150,21 +1163,22 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
             alternateRowStyles: COMMON_ALT_ROW_STYLES,
             footStyles: COMMON_FOOT_STYLES,
             columnStyles: {
-                0: { halign: "left", cellWidth: 38 },
-                1: { halign: "center", cellWidth: 16 },
-                2: { halign: "center", cellWidth: 22 },
-                3: { halign: "center", cellWidth: 18 },
-                4: { halign: "right", cellWidth: 16 },
-                5: { halign: "right", cellWidth: 32 },
-                6: { halign: "right", cellWidth: 30 },
-                7: { halign: "right", cellWidth: 32 },
-                8: { halign: "right", cellWidth: 32 },
-                9: { halign: "right", cellWidth: 21 },
-                10: { halign: "center", cellWidth: 12 },
+                0: { halign: "left", cellWidth: 32 },
+                1: { halign: "center", cellWidth: 15 },
+                2: { halign: "center", cellWidth: 20 },
+                3: { halign: "center", cellWidth: 16 },
+                4: { halign: "right", cellWidth: 14 },
+                5: { halign: "right", cellWidth: 29 },
+                6: { halign: "right", cellWidth: 18 },
+                7: { halign: "right", cellWidth: 27 },
+                8: { halign: "right", cellWidth: 29 },
+                9: { halign: "right", cellWidth: 29 },
+                10: { halign: "right", cellWidth: 24 },
+                11: { halign: "center", cellWidth: 16 },
             },
             didParseCell: (data) => {
-                if (data.section === "body" && data.column.index === 9) {
-                    const rawDiff = detRows[data.row.index]?.[11] as number
+                if (data.section === "body" && data.column.index === 10) {
+                    const rawDiff = detRows[data.row.index]?.[12] as number
                     if (typeof rawDiff === "number") {
                         if (rawDiff < -0.01) {
                             data.cell.styles.textColor = RED_NEGATIVE
@@ -1174,7 +1188,7 @@ export async function exportStaffPerformancePdfReport(params: StaffReportExportP
                             data.cell.styles.fontStyle = "bold"
                         }
                     }
-                } else if (data.section === "foot" && data.column.index === 9) {
+                } else if (data.section === "foot" && data.column.index === 10) {
                     if (detDiff < -0.01) {
                         data.cell.styles.textColor = RED_NEGATIVE
                     } else if (detDiff > 0.01) {

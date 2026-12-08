@@ -26,6 +26,7 @@ interface Shift {
     status: string
     dutyHours: number
     totalFuelSales: number
+    totalTestQty?: number
     totalProductSales?: number
     totalSales?: number
     totalPaymentsCollected: number
@@ -35,6 +36,7 @@ interface Shift {
     fuelBreakdown: Array<{
         fuelName: string
         quantityInLiters: number
+        testQty?: number
         amount: number
     }>
 }
@@ -46,6 +48,7 @@ interface StaffData {
     totals: {
         totalDutyHours: number
         totalFuelSales: number
+        totalTestQty?: number
         totalProductSales?: number
         totalSales?: number
         totalPaymentsCollected: number
@@ -104,10 +107,11 @@ export function StaffReportTable({ staff }: StaffReportTableProps) {
     const overallTotals = staff.reduce((acc, staffMember) => ({
         dutyHours: acc.dutyHours + staffMember.totals.totalDutyHours,
         fuelSales: acc.fuelSales + staffMember.totals.totalFuelSales,
+        testQty: acc.testQty + (staffMember.totals.totalTestQty || 0),
         productSales: acc.productSales + (staffMember.totals.totalProductSales || 0),
         payments: acc.payments + staffMember.totals.totalPaymentsCollected,
         difference: acc.difference + staffMember.totals.totalDifference,
-    }), { dutyHours: 0, fuelSales: 0, productSales: 0, payments: 0, difference: 0 })
+    }), { dutyHours: 0, fuelSales: 0, testQty: 0, productSales: 0, payments: 0, difference: 0 })
 
     return (
         <Table>
@@ -118,6 +122,7 @@ export function StaffReportTable({ staff }: StaffReportTableProps) {
                     <TableHead className="text-right">Total Shifts</TableHead>
                     <TableHead className="text-right">Duty Hours</TableHead>
                     <TableHead className="text-right">Fuel Sales</TableHead>
+                    <TableHead className="text-right">Test Qty</TableHead>
                     <TableHead className="text-right">Product Sales</TableHead>
                     <TableHead className="text-right">Payments</TableHead>
                     <TableHead className="text-right">Difference</TableHead>
@@ -155,6 +160,9 @@ export function StaffReportTable({ staff }: StaffReportTableProps) {
                             <TableCell className="text-right">
                                 {formatCurrency(staffMember.totals.totalFuelSales)}
                             </TableCell>
+                            <TableCell className={`text-right font-mono ${(staffMember.totals.totalTestQty || 0) === 0 ? 'text-muted-foreground' : ''}`}>
+                                {(staffMember.totals.totalTestQty || 0).toFixed(2)} L
+                            </TableCell>
                             <TableCell className="text-right">
                                 {formatCurrency(staffMember.totals.totalProductSales || 0)}
                             </TableCell>
@@ -172,7 +180,7 @@ export function StaffReportTable({ staff }: StaffReportTableProps) {
                         {/* Expanded Shifts Details */}
                         {expandedStaff.has(staffMember.userId) && (
                             <TableRow>
-                                <TableCell colSpan={8} className="bg-muted/20 p-0">
+                                <TableCell colSpan={9} className="bg-muted/20 p-0">
                                     <Table>
                                         <TableHeader>
                                             <TableRow className="border-b">
@@ -181,6 +189,7 @@ export function StaffReportTable({ staff }: StaffReportTableProps) {
                                                 <TableHead>Date & Time</TableHead>
                                                 <TableHead className="text-right">Duty Hours</TableHead>
                                                 <TableHead className="text-right">Fuel Sales</TableHead>
+                                                <TableHead className="text-right">Test Qty</TableHead>
                                                 <TableHead className="text-right">Product Sales</TableHead>
                                                 <TableHead className="text-right">Payments</TableHead>
                                                 <TableHead className="text-right">Difference</TableHead>
@@ -227,6 +236,9 @@ export function StaffReportTable({ staff }: StaffReportTableProps) {
                                                         <TableCell className="text-right text-sm">
                                                             {formatCurrency(shift.totalFuelSales)}
                                                         </TableCell>
+                                                        <TableCell className={`text-right font-mono text-sm ${(shift.totalTestQty || 0) === 0 ? 'text-muted-foreground' : ''}`}>
+                                                            {(shift.totalTestQty || 0).toFixed(2)} L
+                                                        </TableCell>
                                                         <TableCell className="text-right text-sm">
                                                             {formatCurrency(shift.totalProductSales || 0)}
                                                         </TableCell>
@@ -242,7 +254,7 @@ export function StaffReportTable({ staff }: StaffReportTableProps) {
                                                     {/* Fuel Breakdown for individual shift */}
                                                     {expandedShifts.has(shift.id) && (
                                                         <TableRow>
-                                                            <TableCell colSpan={8} className="bg-muted/40 p-4 pl-16">
+                                                            <TableCell colSpan={9} className="bg-muted/40 p-4 pl-16">
                                                                 <FuelBreakdownCard fuelBreakdown={shift.fuelBreakdown} />
                                                             </TableCell>
                                                         </TableRow>
@@ -267,6 +279,9 @@ export function StaffReportTable({ staff }: StaffReportTableProps) {
                     </TableCell>
                     <TableCell className="text-right">
                         {formatCurrency(overallTotals.fuelSales)}
+                    </TableCell>
+                    <TableCell className={`text-right font-mono ${overallTotals.testQty === 0 ? 'text-muted-foreground' : ''}`}>
+                        {overallTotals.testQty.toFixed(2)} L
                     </TableCell>
                     <TableCell className="text-right">
                         {formatCurrency(overallTotals.productSales)}

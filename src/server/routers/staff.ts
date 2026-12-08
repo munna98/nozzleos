@@ -104,17 +104,19 @@ export const staffRouter = router({
                     status: string,
                     dutyHours: number,
                     totalFuelSales: number,
+                    totalTestQty: number,
                     totalProductSales: number,
                     totalSales: number,
                     totalPaymentsCollected: number,
                     difference: number,
                     isShort: boolean,
                     isExcess: boolean,
-                    fuelBreakdown: Array<{ fuelName: string, quantityInLiters: number, amount: number }>
+                    fuelBreakdown: Array<{ fuelName: string, quantityInLiters: number, testQty: number, amount: number }>
                 }>,
                 totals: {
                     totalDutyHours: number,
                     totalFuelSales: number,
+                    totalTestQty: number,
                     totalProductSales: number,
                     totalSales: number,
                     totalPaymentsCollected: number,
@@ -133,6 +135,7 @@ export const staffRouter = router({
                         totals: {
                             totalDutyHours: 0,
                             totalFuelSales: 0,
+                            totalTestQty: 0,
                             totalProductSales: 0,
                             totalSales: 0,
                             totalPaymentsCollected: 0,
@@ -148,25 +151,30 @@ export const staffRouter = router({
                     ? (new Date(shift.endTime).getTime() - new Date(shift.startTime).getTime()) / (1000 * 60 * 60)
                     : 0
 
-                // Calculate fuel sales and breakdown
+                // Calculate fuel sales, test quantity, and breakdown
                 let totalFuelSales = 0
-                const fuelBreakdownMap = new Map<string, { fuelName: string, quantityInLiters: number, amount: number }>()
+                let totalTestQty = 0
+                const fuelBreakdownMap = new Map<string, { fuelName: string, quantityInLiters: number, testQty: number, amount: number }>()
 
                 for (const reading of shift.nozzleReadings) {
                     const qty = Number(reading.fuelDispensed || 0)
+                    const testQty = Number(reading.testQty || 0)
                     const price = Number((reading as any).fuelPrice && Number((reading as any).fuelPrice) > 0 ? (reading as any).fuelPrice : reading.nozzle.price)
                     const amount = qty * price
                     totalFuelSales += amount
+                    totalTestQty += testQty
 
                     const fuelName = reading.nozzle.fuel.name
                     if (fuelBreakdownMap.has(fuelName)) {
                         const existing = fuelBreakdownMap.get(fuelName)!
                         existing.quantityInLiters += qty
+                        existing.testQty += testQty
                         existing.amount += amount
                     } else {
                         fuelBreakdownMap.set(fuelName, {
                             fuelName,
                             quantityInLiters: qty,
+                            testQty,
                             amount
                         })
                     }
@@ -199,6 +207,7 @@ export const staffRouter = router({
                     status: shift.status,
                     dutyHours: Math.round(dutyHours * 100) / 100,
                     totalFuelSales: Math.round(totalFuelSales * 100) / 100,
+                    totalTestQty: Math.round(totalTestQty * 100) / 100,
                     totalProductSales: Math.round(totalProductSales * 100) / 100,
                     totalSales: Math.round(totalSales * 100) / 100,
                     totalPaymentsCollected: Math.round(totalPaymentsCollected * 100) / 100,
@@ -208,6 +217,7 @@ export const staffRouter = router({
                     fuelBreakdown: fuelBreakdown.map(fb => ({
                         ...fb,
                         quantityInLiters: Math.round(fb.quantityInLiters * 100) / 100,
+                        testQty: Math.round(fb.testQty * 100) / 100,
                         amount: Math.round(fb.amount * 100) / 100
                     }))
                 })
@@ -215,6 +225,7 @@ export const staffRouter = router({
                 // Update totals
                 staffData.totals.totalDutyHours += dutyHours
                 staffData.totals.totalFuelSales += totalFuelSales
+                staffData.totals.totalTestQty += totalTestQty
                 staffData.totals.totalProductSales += totalProductSales
                 staffData.totals.totalSales += totalSales
                 staffData.totals.totalPaymentsCollected += totalPaymentsCollected
@@ -227,6 +238,7 @@ export const staffRouter = router({
                 totals: {
                     totalDutyHours: Math.round(staff.totals.totalDutyHours * 100) / 100,
                     totalFuelSales: Math.round(staff.totals.totalFuelSales * 100) / 100,
+                    totalTestQty: Math.round(staff.totals.totalTestQty * 100) / 100,
                     totalProductSales: Math.round(staff.totals.totalProductSales * 100) / 100,
                     totalSales: Math.round(staff.totals.totalSales * 100) / 100,
                     totalPaymentsCollected: Math.round(staff.totals.totalPaymentsCollected * 100) / 100,
@@ -235,7 +247,7 @@ export const staffRouter = router({
             }))
 
             // Calculate overall fuel breakdown
-            const overallFuelBreakdownMap = new Map<string, { fuelName: string, quantityInLiters: number, amount: number }>()
+            const overallFuelBreakdownMap = new Map<string, { fuelName: string, quantityInLiters: number, testQty: number, amount: number }>()
 
             for (const staff of staffReport) {
                 for (const shift of staff.shifts) {
@@ -243,11 +255,13 @@ export const staffRouter = router({
                         if (overallFuelBreakdownMap.has(fuelItem.fuelName)) {
                             const existing = overallFuelBreakdownMap.get(fuelItem.fuelName)!
                             existing.quantityInLiters += fuelItem.quantityInLiters
+                            existing.testQty += fuelItem.testQty
                             existing.amount += fuelItem.amount
                         } else {
                             overallFuelBreakdownMap.set(fuelItem.fuelName, {
                                 fuelName: fuelItem.fuelName,
                                 quantityInLiters: fuelItem.quantityInLiters,
+                                testQty: fuelItem.testQty,
                                 amount: fuelItem.amount
                             })
                         }
@@ -258,6 +272,7 @@ export const staffRouter = router({
             const overallFuelBreakdown = Array.from(overallFuelBreakdownMap.values()).map(fb => ({
                 ...fb,
                 quantityInLiters: Math.round(fb.quantityInLiters * 100) / 100,
+                testQty: Math.round(fb.testQty * 100) / 100,
                 amount: Math.round(fb.amount * 100) / 100
             }))
 
@@ -268,6 +283,7 @@ export const staffRouter = router({
                     totalShifts: shifts.length,
                     overallDutyHours: staffReport.reduce((sum, s) => sum + s.totals.totalDutyHours, 0),
                     overallFuelSales: staffReport.reduce((sum, s) => sum + s.totals.totalFuelSales, 0),
+                    overallTestQty: Math.round(staffReport.reduce((sum, s) => sum + s.totals.totalTestQty, 0) * 100) / 100,
                     overallProductSales: staffReport.reduce((sum, s) => sum + s.totals.totalProductSales, 0),
                     overallSales: staffReport.reduce((sum, s) => sum + s.totals.totalSales, 0),
                     overallPaymentsCollected: staffReport.reduce((sum, s) => sum + s.totals.totalPaymentsCollected, 0),

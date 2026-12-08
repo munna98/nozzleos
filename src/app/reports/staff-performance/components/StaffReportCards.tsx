@@ -17,6 +17,7 @@ interface Shift {
     status: string
     dutyHours: number
     totalFuelSales: number
+    totalTestQty?: number
     totalProductSales?: number
     totalSales?: number
     totalPaymentsCollected: number
@@ -26,6 +27,7 @@ interface Shift {
     fuelBreakdown: Array<{
         fuelName: string
         quantityInLiters: number
+        testQty?: number
         amount: number
     }>
 }
@@ -37,6 +39,7 @@ interface StaffData {
     totals: {
         totalDutyHours: number
         totalFuelSales: number
+        totalTestQty?: number
         totalProductSales?: number
         totalSales?: number
         totalPaymentsCollected: number
@@ -107,6 +110,12 @@ export function StaffReportCards({ staff }: StaffReportCardsProps) {
                                     <span>{staffMember.shifts.length} shifts</span>
                                     <span>•</span>
                                     <span>{staffMember.totals.totalDutyHours.toFixed(1)}h duty</span>
+                                    {(staffMember.totals.totalTestQty || 0) > 0 && (
+                                        <>
+                                            <span>•</span>
+                                            <span>{(staffMember.totals.totalTestQty || 0).toFixed(2)} L test</span>
+                                        </>
+                                    )}
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
@@ -128,10 +137,16 @@ export function StaffReportCards({ staff }: StaffReportCardsProps) {
                         {expandedStaff.has(staffMember.userId) && (
                             <div className="mt-4 space-y-3 border-t pt-4">
                                 {/* Staff Totals */}
-                                <div className="grid grid-cols-3 gap-2 text-sm bg-muted/50 p-3 rounded-lg">
+                                <div className="grid grid-cols-2 gap-2 text-sm bg-muted/50 p-3 rounded-lg">
                                     <div>
                                         <div className="text-muted-foreground text-xs">Fuel Sales</div>
                                         <div className="font-medium">{formatCurrency(staffMember.totals.totalFuelSales)}</div>
+                                    </div>
+                                    <div>
+                                        <div className="text-muted-foreground text-xs">Test Qty</div>
+                                        <div className={`font-mono font-medium ${(staffMember.totals.totalTestQty || 0) === 0 ? 'text-muted-foreground' : ''}`}>
+                                            {(staffMember.totals.totalTestQty || 0).toFixed(2)} L
+                                        </div>
                                     </div>
                                     <div>
                                         <div className="text-muted-foreground text-xs">Product Sales</div>
@@ -182,10 +197,16 @@ export function StaffReportCards({ staff }: StaffReportCardsProps) {
                                             {/* Shift Details */}
                                             {expandedShifts.has(shift.id) && (
                                                 <div className="mt-3 pt-3 border-t space-y-2">
-                                                    <div className="grid grid-cols-3 gap-2 text-xs">
+                                                    <div className="grid grid-cols-2 gap-2 text-xs">
                                                         <div>
                                                             <span className="text-muted-foreground">Fuel:</span>
                                                             <span className="ml-1 font-medium">{formatCurrency(shift.totalFuelSales)}</span>
+                                                        </div>
+                                                        <div>
+                                                            <span className="text-muted-foreground">Test Qty:</span>
+                                                            <span className={`ml-1 font-mono font-medium ${(shift.totalTestQty || 0) === 0 ? 'text-muted-foreground' : ''}`}>
+                                                                {(shift.totalTestQty || 0).toFixed(2)} L
+                                                            </span>
                                                         </div>
                                                         <div>
                                                             <span className="text-muted-foreground">Products:</span>

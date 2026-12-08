@@ -1063,13 +1063,14 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
 
     // Sheet 1: Staff Performance Summary
     const sumSheet = workbook.addWorksheet("Staff Summary", { views: [{ showGridLines: true }] })
-    addReportHeader(sumSheet, "Staff Performance Report - Summary", filterText, 9, params.stationName)
+    addReportHeader(sumSheet, "Staff Performance Report - Summary", filterText, 10, params.stationName)
 
     const sumHeaders = [
         "Staff Name",
         "Total Shifts",
         "Duty Hours",
         "Fuel Sales (₹)",
+        "Test Qty (L)",
         "Product Sales (₹)",
         "Total Sales (₹)",
         "Collected (₹)",
@@ -1083,7 +1084,7 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
         cell.border = THIN_BORDER
         cell.alignment = { vertical: "middle", horizontal: "center" }
     })
-    for (let c = 4; c <= 8; c++) {
+    for (let c = 4; c <= 9; c++) {
         sHeaderRow.getCell(c).alignment = { vertical: "middle", horizontal: "right" }
     }
     sHeaderRow.height = 24
@@ -1091,6 +1092,7 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
     let totalShifts = 0
     let totalDutyHours = 0
     let totalFuelSales = 0
+    let totalTestQty = 0
     let totalProductSales = 0
     let totalSales = 0
     let totalCollected = 0
@@ -1103,6 +1105,7 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
         const shiftsCount = st.shifts?.length || 0
         const dutyHrs = Number(st.totals?.totalDutyHours || 0)
         const fuelSales = Number(st.totals?.totalFuelSales || 0)
+        const testQty = Number(st.totals?.totalTestQty || 0)
         const prodSales = Number(st.totals?.totalProductSales || 0)
         const sales = Number(st.totals?.totalSales || (fuelSales + prodSales))
         const collected = Number(st.totals?.totalPaymentsCollected || 0)
@@ -1111,6 +1114,7 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
         totalShifts += shiftsCount
         totalDutyHours += dutyHrs
         totalFuelSales += fuelSales
+        totalTestQty += testQty
         totalProductSales += prodSales
         totalSales += sales
         totalCollected += collected
@@ -1125,6 +1129,7 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
             shiftsCount,
             dutyHrs,
             fuelSales,
+            testQty,
             prodSales,
             sales,
             collected,
@@ -1135,15 +1140,18 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
         row.eachCell((cell, colNumber) => {
             cell.border = THIN_BORDER
             cell.font = { name: "Calibri", size: 10 }
-            if (colNumber === 2 || colNumber === 9) {
+            if (colNumber === 2 || colNumber === 10) {
                 cell.alignment = { horizontal: "center" }
             } else if (colNumber === 3) {
                 cell.numFmt = '#,##0.0"h"'
                 cell.alignment = { horizontal: "right" }
-            } else if (colNumber >= 4 && colNumber <= 8) {
+            } else if (colNumber === 5) {
+                cell.numFmt = QTY_FMT
+                cell.alignment = { horizontal: "right" }
+            } else if (colNumber >= 4 && colNumber <= 9) {
                 cell.numFmt = CURRENCY_FMT
                 cell.alignment = { horizontal: "right" }
-                if (colNumber === 8) {
+                if (colNumber === 9) {
                     if (diff < -0.01) cell.font = { name: "Calibri", size: 10, color: { argb: "DC2626" } }
                     else if (diff > 0.01) cell.font = { name: "Calibri", size: 10, color: { argb: "16A34A" } }
                 }
@@ -1166,6 +1174,7 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
         totalShifts,
         totalDutyHours,
         totalFuelSales,
+        totalTestQty,
         totalProductSales,
         totalSales,
         totalCollected,
@@ -1182,10 +1191,13 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
         } else if (colNumber === 3) {
             cell.numFmt = '#,##0.0"h"'
             cell.alignment = { horizontal: "right" }
-        } else if (colNumber >= 4 && colNumber <= 8) {
+        } else if (colNumber === 5) {
+            cell.numFmt = QTY_FMT
+            cell.alignment = { horizontal: "right" }
+        } else if (colNumber >= 4 && colNumber <= 9) {
             cell.numFmt = CURRENCY_FMT
             cell.alignment = { horizontal: "right" }
-            if (colNumber === 8) {
+            if (colNumber === 9) {
                 if (totalDifference < -0.01) {
                     cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "DC2626" } }
                 } else if (totalDifference > 0.01) {
@@ -1200,17 +1212,18 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
         2: 12,  // Total Shifts
         3: 12,  // Duty Hours
         4: 14,  // Fuel Sales
-        5: 14,  // Product Sales
-        6: 15,  // Total Sales
-        7: 14,  // Collected
-        8: 14,  // Difference
-        9: 12,  // Status
+        5: 13,  // Test Qty
+        6: 14,  // Product Sales
+        7: 15,  // Total Sales
+        8: 14,  // Collected
+        9: 14,  // Difference
+        10: 12, // Status
     })
 
     // Sheet 2: Staff Detailed Shifts
     if (allDetailedShifts.length > 0) {
         const dSheet = workbook.addWorksheet("Shift Details", { views: [{ showGridLines: true }] })
-        addReportHeader(dSheet, "Staff Shifts Detailed Log", filterText, 12, params.stationName)
+        addReportHeader(dSheet, "Staff Shifts Detailed Log", filterText, 14, params.stationName)
 
         const dHeaders = [
             "Staff Member",
@@ -1222,6 +1235,7 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
             "Duty Hours",
             "Status",
             "Fuel Sales (₹)",
+            "Test Qty (L)",
             "Product Sales (₹)",
             "Total Sales (₹)",
             "Collected (₹)",
@@ -1254,6 +1268,7 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
                 Number(sh.dutyHours || 0),
                 sh.status?.toUpperCase() || "—",
                 Number(sh.totalFuelSales || 0),
+                Number(sh.totalTestQty || 0),
                 Number(sh.totalProductSales || 0),
                 Number(sh.totalSales || 0),
                 Number(sh.totalPaymentsCollected || 0),
@@ -1268,10 +1283,13 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
                 } else if (colNumber === 7) {
                     cell.numFmt = '#,##0.0"h"'
                     cell.alignment = { horizontal: "right" }
-                } else if (colNumber >= 9 && colNumber <= 13) {
+                } else if (colNumber === 10) {
+                    cell.numFmt = QTY_FMT
+                    cell.alignment = { horizontal: "right" }
+                } else if (colNumber >= 9 && colNumber <= 14) {
                     cell.numFmt = CURRENCY_FMT
                     cell.alignment = { horizontal: "right" }
-                    if (colNumber === 13) {
+                    if (colNumber === 14) {
                         if (diff < -0.01) cell.font = { name: "Calibri", size: 10, color: { argb: "DC2626" } }
                         else if (diff > 0.01) cell.font = { name: "Calibri", size: 10, color: { argb: "16A34A" } }
                     }
@@ -1289,21 +1307,23 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
             7: 11,  // Duty Hours
             8: 12,  // Status
             9: 14,  // Fuel Sales
-            10: 14, // Product Sales
-            11: 15, // Total Sales
-            12: 14, // Collected
-            13: 14, // Difference
+            10: 13, // Test Qty
+            11: 14, // Product Sales
+            12: 15, // Total Sales
+            13: 14, // Collected
+            14: 14, // Difference
         })
     }
 
     // Sheet 3: Fuel Breakdown (if available)
     if (params.summary?.fuelBreakdown && params.summary.fuelBreakdown.length > 0) {
         const fSheet = workbook.addWorksheet("Fuel Breakdown", { views: [{ showGridLines: true }] })
-        addReportHeader(fSheet, "Overall Fuel Dispensed Breakdown", filterText, 3, params.stationName)
+        addReportHeader(fSheet, "Overall Fuel Dispensed Breakdown", filterText, 4, params.stationName)
 
         const fHeaderRow = fSheet.addRow([
             "Fuel Name",
             "Dispensed Liters",
+            "Test Qty (L)",
             "Total Sales Amount (₹)",
         ])
         fHeaderRow.eachCell((cell) => {
@@ -1315,22 +1335,25 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
         fHeaderRow.height = 24
 
         let fLitersTotal = 0
+        let fTestQtyTotal = 0
         let fAmtTotal = 0
 
         params.summary.fuelBreakdown.forEach((fb: any) => {
             const liters = Number(fb.quantityInLiters || 0)
+            const testQty = Number(fb.testQty || 0)
             const amt = Number(fb.amount || 0)
             fLitersTotal += liters
+            fTestQtyTotal += testQty
             fAmtTotal += amt
 
-            const row = fSheet.addRow([fb.fuelName, liters, amt])
+            const row = fSheet.addRow([fb.fuelName, liters, testQty, amt])
             row.eachCell((cell, colNumber) => {
                 cell.border = THIN_BORDER
                 cell.font = { name: "Calibri", size: 10 }
-                if (colNumber === 2) {
+                if (colNumber === 2 || colNumber === 3) {
                     cell.numFmt = QTY_FMT
                     cell.alignment = { horizontal: "right" }
-                } else if (colNumber === 3) {
+                } else if (colNumber === 4) {
                     cell.numFmt = CURRENCY_FMT
                     cell.alignment = { horizontal: "right" }
                 }
@@ -1340,16 +1363,17 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
         const fTotalRow = fSheet.addRow([
             "Total",
             fLitersTotal,
+            fTestQtyTotal,
             fAmtTotal,
         ])
         fTotalRow.eachCell((cell, colNumber) => {
             cell.font = { name: "Calibri", size: 11, bold: true }
             cell.fill = TOTAL_ROW_FILL
             cell.border = DOUBLE_BOTTOM_BORDER
-            if (colNumber === 2) {
+            if (colNumber === 2 || colNumber === 3) {
                 cell.numFmt = QTY_FMT
                 cell.alignment = { horizontal: "right" }
-            } else if (colNumber === 3) {
+            } else if (colNumber === 4) {
                 cell.numFmt = CURRENCY_FMT
                 cell.alignment = { horizontal: "right" }
             }
@@ -1358,7 +1382,8 @@ export async function exportStaffPerformanceReport(params: StaffReportExportPara
         autoFitColumns(fSheet, 6, {
             1: 16,  // Fuel Name
             2: 16,  // Dispensed Liters
-            3: 20,  // Total Sales Amount
+            3: 14,  // Test Qty
+            4: 20,  // Total Sales Amount
         })
     }
 
