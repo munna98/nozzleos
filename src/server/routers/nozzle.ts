@@ -1,13 +1,30 @@
 import { z } from 'zod'
+import { Tank as PrismaTank } from '@prisma/client'
 import { router, adminProcedure, tenantProcedure, TRPCError } from '../trpc/init'
 import prisma from '@/lib/prisma'
+
+function serializeTank(tank: PrismaTank) {
+    return {
+        ...tank,
+        capacity: Number(tank.capacity),
+        currentLevel: Number(tank.currentLevel),
+        minThreshold: Number(tank.minThreshold),
+    }
+}
+
+function serializeNozzle<T extends { tank: PrismaTank | null }>(nozzle: T) {
+    return {
+        ...nozzle,
+        tank: nozzle.tank ? serializeTank(nozzle.tank) : null,
+    }
+}
 
 export const nozzleRouter = router({
     /**
      * Get all nozzles with dispenser and fuel info for the current station
      */
     getAll: tenantProcedure.query(async ({ ctx }) => {
-        return prisma.nozzle.findMany({
+        const nozzles = await prisma.nozzle.findMany({
             where: {
                 stationId: ctx.stationId,
                 deletedAt: null
@@ -15,16 +32,18 @@ export const nozzleRouter = router({
             include: {
                 dispenser: true,
                 fuel: true,
+                tank: true,
             },
             orderBy: { code: 'asc' },
         })
+        return nozzles.map(serializeNozzle)
     }),
 
     /**
      * Get available nozzles for shift
      */
     getAvailable: tenantProcedure.query(async ({ ctx }) => {
-        return prisma.nozzle.findMany({
+        const nozzles = await prisma.nozzle.findMany({
             where: {
                 stationId: ctx.stationId,
                 deletedAt: null,
@@ -34,9 +53,11 @@ export const nozzleRouter = router({
             include: {
                 dispenser: true,
                 fuel: true,
+                tank: true,
             },
             orderBy: { code: 'asc' },
         })
+        return nozzles.map(serializeNozzle)
     }),
 
     /**
@@ -45,7 +66,7 @@ export const nozzleRouter = router({
     getById: tenantProcedure
         .input(z.object({ id: z.number() }))
         .query(async ({ ctx, input }) => {
-            return prisma.nozzle.findFirst({
+            const nozzle = await prisma.nozzle.findFirst({
                 where: {
                     id: input.id,
                     stationId: ctx.stationId
@@ -53,8 +74,10 @@ export const nozzleRouter = router({
                 include: {
                     dispenser: true,
                     fuel: true,
+                    tank: true,
                 },
             })
+            return nozzle ? serializeNozzle(nozzle) : null
         }),
 
     /**
@@ -65,6 +88,7 @@ export const nozzleRouter = router({
             code: z.string().min(1),
             dispenserId: z.number(),
             fuelId: z.number(),
+            tankId: z.number().nullable().optional(),
             price: z.number().min(0),
             currentreading: z.number().min(0).optional(),
         }))
@@ -84,13 +108,33 @@ export const nozzleRouter = router({
                 })
             }
 
-            return prisma.nozzle.create({
+            if (input.tankId) {
+                const tank = await prisma.tank.findFirst({
+                    where: {
+                        id: input.tankId,
+                        stationId: ctx.stationId,
+                        deletedAt: null,
+                    },
+                })
+                if (!tank) {
+                    throw new TRPCError({ code: 'NOT_FOUND', message: 'Selected tank not found' })
+                }
+                if (tank.fuelId !== input.fuelId) {
+                    throw new TRPCError({
+                        code: 'BAD_REQUEST',
+                        message: 'Selected tank holds a different fuel than the nozzle',
+                    })
+                }
+            }
+
+            const created = await prisma.nozzle.create({
                 data: {
                     ...input,
                     stationId: ctx.stationId,
                 },
-                include: { dispenser: true, fuel: true },
+                include: { dispenser: true, fuel: true, tank: true },
             })
+            return serializeNozzle(created)
         }),
 
     /**
@@ -102,6 +146,7 @@ export const nozzleRouter = router({
             code: z.string().min(1).optional(),
             dispenserId: z.number().optional(),
             fuelId: z.number().optional(),
+            tankId: z.number().nullable().optional(),
             price: z.number().min(0).optional(),
             currentreading: z.number().min(0).optional(),
             isActive: z.boolean().optional(),
@@ -121,11 +166,34 @@ export const nozzleRouter = router({
                 })
             }
 
-            return prisma.nozzle.update({
+            const effectiveFuelId = data.fuelId ?? existing.fuelId
+            const effectiveTankId = data.tankId !== undefined ? data.tankId : existing.tankId
+
+            if (effectiveTankId) {
+                const tank = await prisma.tank.findFirst({
+                    where: {
+                        id: effectiveTankId,
+                        stationId: ctx.stationId,
+                        deletedAt: null,
+                    },
+                })
+                if (!tank) {
+                    throw new TRPCError({ code: 'NOT_FOUND', message: 'Selected tank not found' })
+                }
+                if (tank.fuelId !== effectiveFuelId) {
+                    throw new TRPCError({
+                        code: 'BAD_REQUEST',
+                        message: 'Selected tank holds a different fuel than the nozzle',
+                    })
+                }
+            }
+
+            const updated = await prisma.nozzle.update({
                 where: { id },
                 data,
-                include: { dispenser: true, fuel: true },
+                include: { dispenser: true, fuel: true, tank: true },
             })
+            return serializeNozzle(updated)
         }),
 
     /**

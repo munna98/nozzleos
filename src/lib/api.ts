@@ -103,12 +103,62 @@ export interface Nozzle {
     dispenser?: Dispenser;
     fuelId: number;
     fuel?: Fuel;
+    tankId?: number | null;
+    tank?: Tank | null;
     price: number;
     currentreading: number;
     isActive: boolean;
     isAvailable: boolean;
     createdAt: string | Date;
     updatedAt: string | Date;
+}
+
+export interface Tank {
+    id: number;
+    stationId: number;
+    code: string;
+    name: string;
+    fuelId: number;
+    fuel?: Fuel;
+    capacity: number;
+    currentLevel: number;
+    minThreshold: number;
+    isActive: boolean;
+    nozzles?: Nozzle[];
+    createdAt: string | Date;
+    updatedAt: string | Date;
+}
+
+export interface TankTransaction {
+    id: number;
+    stationId: number;
+    tankId: number;
+    tank?: {
+        id: number;
+        code: string;
+        name: string;
+        fuel?: { id: number; name: string };
+    };
+    type: 'OPENING' | 'DELIVERY' | 'DISPENSED';
+    quantity: number;
+    balanceBefore: number;
+    balanceAfter: number;
+    dutySessionId?: number | null;
+    dutySession?: {
+        id: number;
+        type: string;
+        startTime: string | Date;
+        endTime?: string | Date | null;
+    } | null;
+    referenceNo?: string | null;
+    supplier?: string | null;
+    notes?: string | null;
+    recordedBy?: {
+        id: number;
+        name?: string | null;
+        username: string;
+    } | null;
+    createdAt: string | Date;
 }
 
 export interface Dispenser {
@@ -192,6 +242,7 @@ export interface NozzleDto {
     code: string;
     dispenserId: number;
     fuelId: number;
+    tankId?: number | null;
     price: number;
     currentreading: number;
     isActive?: boolean;

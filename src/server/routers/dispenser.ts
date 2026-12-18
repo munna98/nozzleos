@@ -1,13 +1,23 @@
 import { z } from 'zod'
+import { Tank as PrismaTank } from '@prisma/client'
 import { router, adminProcedure, tenantProcedure, TRPCError } from '../trpc/init'
 import prisma from '@/lib/prisma'
+
+function serializeTank(tank: PrismaTank) {
+    return {
+        ...tank,
+        capacity: Number(tank.capacity),
+        currentLevel: Number(tank.currentLevel),
+        minThreshold: Number(tank.minThreshold),
+    }
+}
 
 export const dispenserRouter = router({
     /**
      * Get all dispensers with nozzles for the current station
      */
     getAll: tenantProcedure.query(async ({ ctx }) => {
-        return prisma.dispenser.findMany({
+        const dispensers = await prisma.dispenser.findMany({
             where: {
                 stationId: ctx.stationId,
                 deletedAt: null
@@ -15,11 +25,18 @@ export const dispenserRouter = router({
             include: {
                 nozzles: {
                     where: { deletedAt: null },
-                    include: { fuel: true },
+                    include: { fuel: true, tank: true },
                 },
             },
             orderBy: { code: 'asc' },
         })
+        return dispensers.map((dispenser) => ({
+            ...dispenser,
+            nozzles: dispenser.nozzles.map((n) => ({
+                ...n,
+                tank: n.tank ? serializeTank(n.tank) : null,
+            })),
+        }))
     }),
 
     /**
@@ -28,17 +45,25 @@ export const dispenserRouter = router({
     getById: tenantProcedure
         .input(z.object({ id: z.number() }))
         .query(async ({ ctx, input }) => {
-            return prisma.dispenser.findFirst({
+            const dispenser = await prisma.dispenser.findFirst({
                 where: {
                     id: input.id,
                     stationId: ctx.stationId
                 },
                 include: {
                     nozzles: {
-                        include: { fuel: true },
+                        include: { fuel: true, tank: true },
                     },
                 },
             })
+            if (!dispenser) return null
+            return {
+                ...dispenser,
+                nozzles: dispenser.nozzles.map((n) => ({
+                    ...n,
+                    tank: n.tank ? serializeTank(n.tank) : null,
+                })),
+            }
         }),
 
     /**

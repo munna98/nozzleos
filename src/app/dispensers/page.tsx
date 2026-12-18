@@ -229,6 +229,7 @@ export default function DispensersPage() {
                                                                     <TableRow>
                                                                         <TableHead>Code</TableHead>
                                                                         <TableHead>Fuel</TableHead>
+                                                                        <TableHead>Tank</TableHead>
                                                                         <TableHead>Price</TableHead>
                                                                         <TableHead>Current Reading</TableHead>
                                                                         <TableHead>Status</TableHead>
@@ -241,6 +242,15 @@ export default function DispensersPage() {
                                                                         <TableRow key={nozzle.id}>
                                                                             <TableCell className="font-medium">{nozzle.code}</TableCell>
                                                                             <TableCell>{nozzle.fuel?.name}</TableCell>
+                                                                            <TableCell>
+                                                                                {nozzle.tank ? (
+                                                                                    <Badge variant="outline" className="text-xs font-normal">
+                                                                                        {nozzle.tank.code}
+                                                                                    </Badge>
+                                                                                ) : (
+                                                                                    <span className="text-xs text-muted-foreground">—</span>
+                                                                                )}
+                                                                            </TableCell>
                                                                             <TableCell>₹{nozzle.price.toFixed(2)}</TableCell>
                                                                             <TableCell>{(nozzle.currentreading || 0).toFixed(2)}</TableCell>
                                                                             <TableCell>
@@ -344,6 +354,8 @@ export default function DispensersPage() {
                                                         <div className="grid grid-cols-2 gap-2 text-xs">
                                                             <div className="text-muted-foreground">Fuel:</div>
                                                             <div>{nozzle.fuel?.name}</div>
+                                                            <div className="text-muted-foreground">Tank:</div>
+                                                            <div>{nozzle.tank ? nozzle.tank.code : "—"}</div>
                                                             <div className="text-muted-foreground">Price:</div>
                                                             <div>₹{nozzle.price.toFixed(2)}</div>
                                                             <div className="text-muted-foreground">Current Reading:</div>

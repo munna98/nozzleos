@@ -34,6 +34,8 @@ model Station {
   productUnits    ProductUnit[]
   dutySessions    DutySession[]
   sessionProducts SessionProduct[]
+  tanks           Tank[]
+  tankTransactions TankTransaction[]
   settings        Settings?
 }
 
@@ -67,6 +69,7 @@ model User {
   staffPayments         SessionPayment[]   @relation("StaffPayments")
   soldProducts          SessionProduct[]   @relation("ProductSalesSoldBy")
   createdProducts       SessionProduct[]   @relation("ProductSalesCreatedBy")
+  tankTransactions      TankTransaction[]  @relation("TankTransactionRecordedBy")
   role                  UserRole           @relation(fields: [roleId], references: [id])
 
   // For station users: unique username per station
@@ -128,6 +131,7 @@ model Fuel {
   deletedAt DateTime?
   station   Station   @relation(fields: [stationId], references: [id])
   nozzles   Nozzle[]
+  tanks     Tank[]
 
   @@unique([stationId, name])
   @@index([stationId])
@@ -157,6 +161,7 @@ model Nozzle {
   code                  String
   dispenserId           Int
   fuelId                Int
+  tankId                Int?
   price                 Float                  @default(0)
   currentreading        Float                  @default(0)
   isActive              Boolean                @default(true)
@@ -167,6 +172,7 @@ model Nozzle {
   station               Station                @relation(fields: [stationId], references: [id])
   dispenser             Dispenser              @relation(fields: [dispenserId], references: [id])
   fuel                  Fuel                   @relation(fields: [fuelId], references: [id])
+  tank                  Tank?                  @relation(fields: [tankId], references: [id])
   nozzleSessionReadings NozzleSessionReading[]
 
   @@unique([stationId, code])
@@ -174,6 +180,56 @@ model Nozzle {
   @@index([isActive, isAvailable])
   @@index([dispenserId])
   @@index([fuelId])
+  @@index([tankId])
+}
+
+model Tank {
+  id           Int               @id @default(autoincrement())
+  stationId    Int
+  code         String
+  name         String
+  fuelId       Int
+  capacity     Decimal           @db.Decimal(12, 2)
+  currentLevel Decimal           @default(0) @db.Decimal(12, 2)
+  minThreshold Decimal           @default(0) @db.Decimal(12, 2)
+  isActive     Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  deletedAt    DateTime?
+  station      Station           @relation(fields: [stationId], references: [id])
+  fuel         Fuel              @relation(fields: [fuelId], references: [id])
+  nozzles      Nozzle[]
+  transactions TankTransaction[]
+
+  @@index([stationId])
+  @@index([stationId, code])
+  @@index([fuelId])
+  @@index([isActive])
+}
+
+model TankTransaction {
+  id               Int                 @id @default(autoincrement())
+  stationId        Int
+  tankId           Int
+  type             TankTransactionType
+  quantity         Decimal             @db.Decimal(12, 2)
+  balanceBefore    Decimal             @db.Decimal(12, 2)
+  balanceAfter     Decimal             @db.Decimal(12, 2)
+  dutySessionId    Int?
+  referenceNo      String?
+  supplier         String?
+  notes            String?
+  recordedByUserId Int?
+  createdAt        DateTime            @default(now())
+  station          Station             @relation(fields: [stationId], references: [id])
+  tank             Tank                @relation(fields: [tankId], references: [id], onDelete: Cascade)
+  dutySession      DutySession?        @relation(fields: [dutySessionId], references: [id], onDelete: SetNull)
+  recordedBy       User?               @relation("TankTransactionRecordedBy", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([stationId])
+  @@index([tankId, createdAt])
+  @@index([dutySessionId])
+  @@index([type])
 }
 
 // ==================== PRODUCTS ====================
@@ -249,6 +305,7 @@ model DutySession {
   sessionPayments       SessionPayment[]
   sessionProducts       SessionProduct[]
   editRequests          ShiftEditRequest[]
+  tankTransactions      TankTransaction[]
 
   @@index([stationId])
   @@index([userId, status])
@@ -378,4 +435,10 @@ enum ShiftType {
   MORNING
   EVENING
   NIGHT
+}
+
+enum TankTransactionType {
+  OPENING
+  DELIVERY
+  DISPENSED
 }

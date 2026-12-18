@@ -541,10 +541,18 @@ export const shiftRouter = router({
             notes: z.string().optional(),
             endTime: z.date().optional(),
         }))
-        .mutation(async ({ input }) => {
+        .mutation(async ({ ctx, input }) => {
             const shift = await prisma.dutySession.findUnique({
                 where: { id: input.shiftId },
-                include: { nozzleReadings: true },
+                include: {
+                    nozzleReadings: {
+                        include: {
+                            nozzle: {
+                                select: { id: true, code: true, tankId: true },
+                            },
+                        },
+                    },
+                },
             })
             if (!shift) throw new Error('Shift not found')
 
@@ -572,20 +580,32 @@ export const shiftRouter = router({
                 closingReading: Number(r.closingReading)
             }))
 
+            const tankDeductions = new Map<number, { total: number; nozzleCodes: string[] }>()
+
             for (const reading of readingsToProcess) {
                 const nozzleReading = shift.nozzleReadings.find((r: { id: number }) => r.id === reading.readingId)
                 if (!nozzleReading) continue
 
+                let dispensed = Math.max(0, Number(nozzleReading.fuelDispensed || 0))
+
                 // If input provided, update DB. If not, assume DB is up to date (incremental updates)
                 if (input.readings) {
                     const fuelDispensed = reading.closingReading - Number(nozzleReading.openingReading) - Number(nozzleReading.testQty)
+                    dispensed = Math.max(0, fuelDispensed)
                     await prisma.nozzleSessionReading.update({
                         where: { id: reading.readingId },
                         data: {
                             closingReading: new Prisma.Decimal(reading.closingReading),
-                            fuelDispensed: new Prisma.Decimal(Math.max(0, fuelDispensed)),
+                            fuelDispensed: new Prisma.Decimal(dispensed),
                         },
                     })
+                }
+
+                if (dispensed > 0 && nozzleReading.nozzle?.tankId) {
+                    const existing = tankDeductions.get(nozzleReading.nozzle.tankId) || { total: 0, nozzleCodes: [] }
+                    existing.total += dispensed
+                    existing.nozzleCodes.push(nozzleReading.nozzle.code)
+                    tankDeductions.set(nozzleReading.nozzle.tankId, existing)
                 }
 
                 // Update nozzle current reading and release it
@@ -596,6 +616,54 @@ export const shiftRouter = router({
                         isAvailable: true,
                     },
                 })
+            }
+
+            // Deduct dispensed fuel from linked tanks when shift ends
+            if (shift.status === 'in_progress' && tankDeductions.size > 0) {
+                for (const [tankId, { total, nozzleCodes }] of tankDeductions.entries()) {
+                    const alreadyDeducted = await prisma.tankTransaction.findFirst({
+                        where: {
+                            dutySessionId: shift.id,
+                            tankId,
+                            type: 'DISPENSED',
+                        },
+                    })
+                    if (alreadyDeducted) continue
+
+                    const tank = await prisma.tank.findFirst({
+                        where: {
+                            id: tankId,
+                            stationId: shift.stationId,
+                            deletedAt: null,
+                        },
+                    })
+                    if (!tank) continue
+
+                    const balanceBefore = Number(tank.currentLevel)
+                    const balanceAfter = balanceBefore - total
+
+                    await prisma.$transaction([
+                        prisma.tank.update({
+                            where: { id: tank.id },
+                            data: {
+                                currentLevel: new Prisma.Decimal(balanceAfter),
+                            },
+                        }),
+                        prisma.tankTransaction.create({
+                            data: {
+                                stationId: shift.stationId,
+                                tankId: tank.id,
+                                type: 'DISPENSED',
+                                quantity: new Prisma.Decimal(total),
+                                balanceBefore: new Prisma.Decimal(balanceBefore),
+                                balanceAfter: new Prisma.Decimal(balanceAfter),
+                                dutySessionId: shift.id,
+                                notes: `Shift #${shift.id} (${shift.type}) — Nozzles: ${nozzleCodes.join(', ')}`,
+                                recordedByUserId: ctx.user.id,
+                            },
+                        }),
+                    ])
+                }
             }
 
             // Complete shift - set to pending_verification for admin review

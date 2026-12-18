@@ -14,6 +14,7 @@ import { staffRouter } from '../routers/staff'
 import { shiftEditRequestRouter } from '../routers/shift-edit-request'
 import { stationRouter } from '../routers/station'
 import { productRouter } from '../routers/product'
+import { tankRouter } from '../routers/tank'
 
 export const appRouter = router({
     auth: authRouter,
@@ -22,6 +23,7 @@ export const appRouter = router({
     fuel: fuelRouter,
     dispenser: dispenserRouter,
     nozzle: nozzleRouter,
+    tank: tankRouter,
     product: productRouter,
     paymentMethod: paymentMethodRouter,
     payment: paymentRouter,

@@ -100,6 +100,13 @@ export function TopNav() {
             icon: FuelStationIcon
         },
         {
+            href: "/tanks",
+            label: "Tanks",
+            active: pathname.startsWith("/tanks"),
+            roles: ['Admin', 'Manager'],
+            icon: DropletIcon
+        },
+        {
             href: "/products",
             label: "Products",
             active: pathname.startsWith("/products"),
