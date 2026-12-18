@@ -83,12 +83,41 @@ export default function TanksPage() {
     const transactions = transactionsQuery.data || []
 
     const activeTanks = tanks.filter((t) => t.isActive)
-    const totalCapacity = activeTanks.reduce((sum, t) => sum + t.capacity, 0)
-    const totalStock = activeTanks.reduce((sum, t) => sum + t.currentLevel, 0)
-    const overallPct = totalCapacity > 0 ? Math.max(0, Math.min(100, (totalStock / totalCapacity) * 100)) : 0
     const lowStockTanks = activeTanks.filter(
         (t) => t.currentLevel < 0 || (t.minThreshold > 0 && t.currentLevel <= t.minThreshold)
     )
+
+    const fuelSummaries = Array.from(
+        activeTanks.reduce((map, tank) => {
+            const key = tank.fuelId
+            const existing = map.get(key) || {
+                fuelId: key,
+                fuelName: tank.fuel?.name || `Fuel #${key}`,
+                tankCount: 0,
+                stock: 0,
+                capacity: 0,
+                hasLowStock: false,
+                hasNegative: false,
+            }
+            existing.tankCount += 1
+            existing.stock += tank.currentLevel
+            existing.capacity += tank.capacity
+            if (tank.currentLevel < 0) existing.hasNegative = true
+            if (tank.currentLevel < 0 || (tank.minThreshold > 0 && tank.currentLevel <= tank.minThreshold)) {
+                existing.hasLowStock = true
+            }
+            map.set(key, existing)
+            return map
+        }, new Map<number, {
+            fuelId: number
+            fuelName: string
+            tankCount: number
+            stock: number
+            capacity: number
+            hasLowStock: boolean
+            hasNegative: boolean
+        }>()).values()
+    ).sort((a, b) => a.fuelName.localeCompare(b.fuelName))
 
     const handleAddClick = () => {
         setSelectedTankToEdit(undefined)
@@ -130,37 +159,46 @@ export default function TanksPage() {
                 </Button>
             </div>
 
-            {/* KPI Summary */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Total Current Stock</CardDescription>
-                        <CardTitle className="text-2xl">{totalStock.toLocaleString()} L</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-xs text-muted-foreground">{overallPct.toFixed(1)}% of total capacity</p>
-                    </CardContent>
-                </Card>
+            {/* Fuel-Specific KPI Summary */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {fuelSummaries.map((summary) => {
+                    const pct = summary.capacity > 0 ? (summary.stock / summary.capacity) * 100 : 0
+                    const clampedPct = Math.max(0, Math.min(100, pct))
+                    const barColor = summary.hasNegative
+                        ? "bg-destructive"
+                        : summary.hasLowStock
+                          ? "bg-amber-500"
+                          : "bg-emerald-500"
 
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Total Capacity</CardDescription>
-                        <CardTitle className="text-2xl">{totalCapacity.toLocaleString()} L</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-xs text-muted-foreground">Across {activeTanks.length} active tank(s)</p>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Active Tanks</CardDescription>
-                        <CardTitle className="text-2xl">{activeTanks.length}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-xs text-muted-foreground">{tanks.length} total configured</p>
-                    </CardContent>
-                </Card>
+                    return (
+                        <Card key={summary.fuelId}>
+                            <CardHeader className="pb-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <CardDescription className="font-medium text-foreground">
+                                        {summary.fuelName}
+                                    </CardDescription>
+                                    <Badge variant="outline" className="text-xs font-normal">
+                                        {summary.tankCount} {summary.tankCount === 1 ? "tank" : "tanks"}
+                                    </Badge>
+                                </div>
+                                <CardTitle className={`text-2xl ${summary.hasNegative ? "text-destructive" : ""}`}>
+                                    {summary.stock.toLocaleString()} L
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-2">
+                                <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                                    <div
+                                        className={`h-full transition-all duration-300 ${barColor}`}
+                                        style={{ width: `${clampedPct}%` }}
+                                    />
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    of {summary.capacity.toLocaleString()} L ({pct.toFixed(1)}%)
+                                </p>
+                            </CardContent>
+                        </Card>
+                    )
+                })}
 
                 <Card className={lowStockTanks.length > 0 ? "border-amber-500/50 bg-amber-500/5" : ""}>
                     <CardHeader className="pb-2">
@@ -172,8 +210,8 @@ export default function TanksPage() {
                     <CardContent>
                         <p className="text-xs text-muted-foreground">
                             {lowStockTanks.length > 0
-                                ? lowStockTanks.map((t) => t.code).join(", ")
-                                : "All tanks above threshold"}
+                                ? lowStockTanks.map((t) => `${t.code} (${t.fuel?.name || ""})`).join(", ")
+                                : `All ${activeTanks.length} active tank(s) above threshold`}
                         </p>
                     </CardContent>
                 </Card>
