@@ -43,7 +43,7 @@ import {
 } from "@hugeicons/core-free-icons"
 import { AddTankDialog } from "@/components/add-tank-dialog"
 import { RecordTankDeliveryDialog } from "@/components/record-tank-delivery-dialog"
-import { TankGauge, HorizontalTankBar } from "@/components/tank-gauge"
+import { TankGauge } from "@/components/tank-gauge"
 import { toast } from "sonner"
 import { format } from "date-fns"
 
@@ -164,6 +164,12 @@ export default function TanksPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {fuelSummaries.map((summary) => {
                     const pct = summary.capacity > 0 ? (summary.stock / summary.capacity) * 100 : 0
+                    const clampedPct = Math.max(0, Math.min(100, pct))
+                    const barColor = summary.hasNegative
+                        ? "bg-destructive"
+                        : summary.hasLowStock
+                          ? "bg-amber-500"
+                          : "bg-emerald-500"
 
                     return (
                         <Card key={summary.fuelId}>
@@ -181,12 +187,12 @@ export default function TanksPage() {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-2">
-                                <HorizontalTankBar
-                                    currentLevel={summary.stock}
-                                    capacity={summary.capacity}
-                                    hasLowStock={summary.hasLowStock}
-                                    hasNegative={summary.hasNegative}
-                                />
+                                <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                                    <div
+                                        className={`h-full transition-all duration-300 ${barColor}`}
+                                        style={{ width: `${clampedPct}%` }}
+                                    />
+                                </div>
                                 <p className="text-xs text-muted-foreground">
                                     of {summary.capacity.toLocaleString()} L ({pct.toFixed(1)}%)
                                 </p>
