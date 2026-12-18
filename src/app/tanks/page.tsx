@@ -43,6 +43,7 @@ import {
 } from "@hugeicons/core-free-icons"
 import { AddTankDialog } from "@/components/add-tank-dialog"
 import { RecordTankDeliveryDialog } from "@/components/record-tank-delivery-dialog"
+import { TankGauge, HorizontalTankBar } from "@/components/tank-gauge"
 import { toast } from "sonner"
 import { format } from "date-fns"
 
@@ -163,12 +164,6 @@ export default function TanksPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {fuelSummaries.map((summary) => {
                     const pct = summary.capacity > 0 ? (summary.stock / summary.capacity) * 100 : 0
-                    const clampedPct = Math.max(0, Math.min(100, pct))
-                    const barColor = summary.hasNegative
-                        ? "bg-destructive"
-                        : summary.hasLowStock
-                          ? "bg-amber-500"
-                          : "bg-emerald-500"
 
                     return (
                         <Card key={summary.fuelId}>
@@ -186,12 +181,12 @@ export default function TanksPage() {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-2">
-                                <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-                                    <div
-                                        className={`h-full transition-all duration-300 ${barColor}`}
-                                        style={{ width: `${clampedPct}%` }}
-                                    />
-                                </div>
+                                <HorizontalTankBar
+                                    currentLevel={summary.stock}
+                                    capacity={summary.capacity}
+                                    hasLowStock={summary.hasLowStock}
+                                    hasNegative={summary.hasNegative}
+                                />
                                 <p className="text-xs text-muted-foreground">
                                     of {summary.capacity.toLocaleString()} L ({pct.toFixed(1)}%)
                                 </p>
@@ -246,18 +241,10 @@ export default function TanksPage() {
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                             {tanks.map((tank) => {
-                                const pct = tank.capacity > 0 ? (tank.currentLevel / tank.capacity) * 100 : 0
-                                const clampedPct = Math.max(0, Math.min(100, pct))
                                 const isLow =
                                     tank.currentLevel < 0 ||
                                     (tank.minThreshold > 0 && tank.currentLevel <= tank.minThreshold)
                                 const isNegative = tank.currentLevel < 0
-
-                                const barColor = isNegative
-                                    ? "bg-destructive"
-                                    : isLow
-                                      ? "bg-amber-500"
-                                      : "bg-emerald-500"
 
                                 return (
                                     <Card key={tank.id} className={!tank.isActive ? "opacity-70" : ""}>
@@ -298,29 +285,39 @@ export default function TanksPage() {
                                         </CardHeader>
 
                                         <CardContent className="space-y-4">
-                                            {/* Level Gauge */}
-                                            <div className="space-y-1.5">
-                                                <div className="flex items-baseline justify-between text-sm">
-                                                    <span className={`font-semibold text-base ${isNegative ? "text-destructive" : ""}`}>
-                                                        {tank.currentLevel.toLocaleString()} L
-                                                    </span>
-                                                    <span className="text-muted-foreground text-xs">
-                                                        / {tank.capacity.toLocaleString()} L ({pct.toFixed(1)}%)
-                                                    </span>
-                                                </div>
-                                                <div className="h-3 w-full rounded-full bg-muted overflow-hidden">
-                                                    <div
-                                                        className={`h-full transition-all duration-300 ${barColor}`}
-                                                        style={{ width: `${clampedPct}%` }}
-                                                    />
-                                                </div>
-                                                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                                    <span>Low alert: {tank.minThreshold.toLocaleString()} L</span>
+                                            {/* Tank-Shaped Level Gauge + Stats */}
+                                            <div className="flex items-center gap-4">
+                                                <TankGauge
+                                                    currentLevel={tank.currentLevel}
+                                                    capacity={tank.capacity}
+                                                    minThreshold={tank.minThreshold}
+                                                />
+                                                <div className="flex-1 min-w-0 space-y-2">
+                                                    <div>
+                                                        <div className="text-xs text-muted-foreground">Current Stock</div>
+                                                        <div className={`text-xl font-bold ${isNegative ? "text-destructive" : ""}`}>
+                                                            {tank.currentLevel.toLocaleString()} L
+                                                        </div>
+                                                        <div className="text-xs text-muted-foreground">
+                                                            of {tank.capacity.toLocaleString()} L capacity
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="text-xs text-muted-foreground space-y-0.5">
+                                                        <div>
+                                                            Remaining space:{" "}
+                                                            <span className="font-medium text-foreground">
+                                                                {Math.max(0, tank.capacity - tank.currentLevel).toLocaleString()} L
+                                                            </span>
+                                                        </div>
+                                                        <div>Low alert: {tank.minThreshold.toLocaleString()} L</div>
+                                                    </div>
+
                                                     {isLow && (
-                                                        <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
+                                                        <div className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
                                                             <HugeiconsIcon icon={Alert02Icon} className="h-3.5 w-3.5" />
                                                             {isNegative ? "Stock discrepancy" : "Low stock"}
-                                                        </span>
+                                                        </div>
                                                     )}
                                                 </div>
                                             </div>
