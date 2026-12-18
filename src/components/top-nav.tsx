@@ -339,22 +339,24 @@ export function TopNav() {
                     </Link>
                 </div>
                 {/* Desktop Navigation */}
-                <div className="hidden md:flex items-center space-x-4 lg:space-x-6">
+                <div className="hidden md:flex items-center space-x-3 lg:space-x-5 overflow-x-auto">
                     {routes.map((route) => (
                         route.children ? (
                             <DropdownMenu key={route.label}>
                                 <DropdownMenuTrigger asChild>
                                     <Button variant="ghost" className={cn(
-                                        "text-sm font-medium transition-colors hover:text-primary h-auto py-2 px-3",
+                                        "flex items-center gap-1.5 whitespace-nowrap text-sm font-medium transition-colors hover:text-primary h-auto py-2 px-2.5",
                                         route.active ? "text-black dark:text-white" : "text-muted-foreground"
                                     )}>
+                                        {route.icon && <HugeiconsIcon icon={route.icon} className="h-4 w-4 shrink-0" />}
                                         {route.label}
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent>
                                     {route.children.map(child => (
                                         <DropdownMenuItem key={child.href} asChild>
-                                            <Link href={child.href} className="cursor-pointer w-full">
+                                            <Link href={child.href} className="cursor-pointer w-full flex items-center gap-2">
+                                                {child.icon && <HugeiconsIcon icon={child.icon} className="h-4 w-4 shrink-0" />}
                                                 {child.label}
                                             </Link>
                                         </DropdownMenuItem>
@@ -366,12 +368,13 @@ export function TopNav() {
                                 key={route.href || route.label}
                                 href={route.href || '#'}
                                 className={cn(
-                                    "text-sm font-medium transition-colors hover:text-primary",
+                                    "flex items-center gap-1.5 whitespace-nowrap text-sm font-medium transition-colors hover:text-primary",
                                     route.active
                                         ? "text-black dark:text-white"
                                         : "text-muted-foreground"
                                 )}
                             >
+                                {route.icon && <HugeiconsIcon icon={route.icon} className="h-4 w-4 shrink-0" />}
                                 {route.label}
                             </Link>
                         )
