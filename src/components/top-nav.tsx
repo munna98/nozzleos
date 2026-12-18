@@ -35,6 +35,7 @@ import {
     Logout01Icon,
     UserIcon,
     DropletIcon,
+    PolyTankIcon,
     PackageIcon,
     UserMultipleIcon
 } from "@hugeicons/core-free-icons"
@@ -104,7 +105,7 @@ export function TopNav() {
             label: "Tanks",
             active: pathname.startsWith("/tanks"),
             roles: ['Admin', 'Manager'],
-            icon: DropletIcon
+            icon: PolyTankIcon
         },
         {
             href: "/products",

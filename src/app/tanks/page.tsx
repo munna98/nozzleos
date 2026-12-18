@@ -38,7 +38,7 @@ import {
     PlusSignIcon,
     PencilEdit01Icon,
     Delete02Icon,
-    DropletIcon,
+    PolyTankIcon,
     Alert02Icon,
 } from "@hugeicons/core-free-icons"
 import { AddTankDialog } from "@/components/add-tank-dialog"
@@ -232,7 +232,7 @@ export default function TanksPage() {
                     ) : tanks.length === 0 ? (
                         <Card>
                             <CardContent className="flex flex-col items-center justify-center py-12 text-center space-y-3">
-                                <HugeiconsIcon icon={DropletIcon} className="h-10 w-10 text-muted-foreground" />
+                                <HugeiconsIcon icon={PolyTankIcon} className="h-10 w-10 text-muted-foreground" />
                                 <div>
                                     <p className="font-medium">No tanks configured yet</p>
                                     <p className="text-sm text-muted-foreground">
