@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/auth-context"
 import { ActiveShiftsPanel } from "../components/ActiveShiftsPanel"
 import { PendingVerificationsPanel } from "../components/PendingVerificationsPanel"
 import { FuelRatesPanel } from "../components/FuelRatesPanel"
+import { TankLevelsPanel } from "../components/TankLevelsPanel"
 import { RecentActivityFeed } from "../components/RecentActivityFeed"
 import { StaffPerformanceChart } from "../components/StaffPerformanceChart"
 import { QuickLinksCard } from "../components/QuickLinksCard"
@@ -89,9 +90,10 @@ export default function AdminDashboardPage() {
                     <PendingVerificationsPanel />
                 </div>
 
-                {/* Middle Column - Fuel Rates & Activity */}
+                {/* Middle Column - Fuel Rates, Tank Levels & Activity */}
                 <div className="space-y-6">
                     <FuelRatesPanel />
+                    <TankLevelsPanel />
                     <RecentActivityFeed />
                 </div>
 
