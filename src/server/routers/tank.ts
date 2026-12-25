@@ -16,6 +16,42 @@ function serializeTank<T extends {
     }
 }
 
+async function recalculateTankLedger(tx: Prisma.TransactionClient, tankId: number) {
+    const transactions = await tx.tankTransaction.findMany({
+        where: { tankId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    })
+
+    let runningBalance = 0
+    for (const item of transactions) {
+        const qty = Number(item.quantity)
+        const balanceBefore = runningBalance
+        const balanceAfter =
+            item.type === 'DISPENSED' ? balanceBefore - qty : balanceBefore + qty
+        runningBalance = balanceAfter
+
+        if (
+            Number(item.balanceBefore) !== balanceBefore ||
+            Number(item.balanceAfter) !== balanceAfter
+        ) {
+            await tx.tankTransaction.update({
+                where: { id: item.id },
+                data: {
+                    balanceBefore: new Prisma.Decimal(balanceBefore),
+                    balanceAfter: new Prisma.Decimal(balanceAfter),
+                },
+            })
+        }
+    }
+
+    await tx.tank.update({
+        where: { id: tankId },
+        data: { currentLevel: new Prisma.Decimal(runningBalance) },
+    })
+
+    return runningBalance
+}
+
 export const tankRouter = router({
     /**
      * Get all tanks for the current station with fuel & linked nozzles
@@ -378,6 +414,93 @@ export const tankRouter = router({
                         balanceBefore: Number(transaction.balanceBefore),
                         balanceAfter: Number(transaction.balanceAfter),
                     },
+                }
+            })
+        }),
+
+    /**
+     * Edit a recorded fuel delivery (Admin / Manager)
+     * Supports changing the target tank, quantity, supplier, referenceNo, or notes,
+     * and recalculates affected tank ledger balances.
+     */
+    editDelivery: adminProcedure
+        .input(z.object({
+            transactionId: z.number(),
+            tankId: z.number(),
+            quantity: z.number().positive('Delivery quantity must be greater than 0'),
+            referenceNo: z.string().trim().optional(),
+            supplier: z.string().trim().optional(),
+            notes: z.string().trim().optional(),
+        }))
+        .mutation(async ({ ctx, input }) => {
+            return prisma.$transaction(async (tx) => {
+                const existing = await tx.tankTransaction.findFirst({
+                    where: {
+                        id: input.transactionId,
+                        stationId: ctx.stationId,
+                    },
+                })
+
+                if (!existing) {
+                    throw new TRPCError({
+                        code: 'NOT_FOUND',
+                        message: 'Delivery transaction not found',
+                    })
+                }
+
+                if (existing.type !== 'DELIVERY') {
+                    throw new TRPCError({
+                        code: 'BAD_REQUEST',
+                        message: 'Only delivery transactions can be edited',
+                    })
+                }
+
+                const targetTank = await tx.tank.findFirst({
+                    where: {
+                        id: input.tankId,
+                        stationId: ctx.stationId,
+                        deletedAt: null,
+                    },
+                })
+
+                if (!targetTank) {
+                    throw new TRPCError({
+                        code: 'NOT_FOUND',
+                        message: 'Selected tank not found',
+                    })
+                }
+
+                const oldTankId = existing.tankId
+
+                const updatedTx = await tx.tankTransaction.update({
+                    where: { id: existing.id },
+                    data: {
+                        tankId: input.tankId,
+                        quantity: new Prisma.Decimal(input.quantity),
+                        referenceNo: input.referenceNo || null,
+                        supplier: input.supplier || null,
+                        notes: input.notes || null,
+                    },
+                })
+
+                const newBalance = await recalculateTankLedger(tx, input.tankId)
+                const capacity = Number(targetTank.capacity)
+                if (newBalance > capacity) {
+                    throw new TRPCError({
+                        code: 'BAD_REQUEST',
+                        message: `Updated delivery causes ${targetTank.code} stock (${newBalance.toLocaleString()} L) to exceed capacity (${capacity.toLocaleString()} L)`,
+                    })
+                }
+
+                if (oldTankId !== input.tankId) {
+                    await recalculateTankLedger(tx, oldTankId)
+                }
+
+                return {
+                    ...updatedTx,
+                    quantity: Number(updatedTx.quantity),
+                    balanceBefore: Number(updatedTx.balanceBefore),
+                    balanceAfter: Number(updatedTx.balanceAfter),
                 }
             })
         }),

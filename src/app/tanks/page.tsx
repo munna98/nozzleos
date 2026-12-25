@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { trpc } from "@/lib/trpc"
-import { Tank } from "@/lib/api"
+import { Tank, TankTransaction } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -53,6 +53,7 @@ export default function TanksPage() {
 
     const [isDeliveryDialogOpen, setIsDeliveryDialogOpen] = useState(false)
     const [selectedTankForDelivery, setSelectedTankForDelivery] = useState<Tank | null>(null)
+    const [selectedDeliveryToEdit, setSelectedDeliveryToEdit] = useState<TankTransaction | null>(null)
 
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
     const [tankIdToDelete, setTankIdToDelete] = useState<number | null>(null)
@@ -131,7 +132,14 @@ export default function TanksPage() {
     }
 
     const handleDeliveryClick = (tank: Tank) => {
+        setSelectedDeliveryToEdit(null)
         setSelectedTankForDelivery(tank)
+        setIsDeliveryDialogOpen(true)
+    }
+
+    const handleEditDeliveryClick = (tx: TankTransaction) => {
+        setSelectedTankForDelivery(null)
+        setSelectedDeliveryToEdit(tx)
         setIsDeliveryDialogOpen(true)
     }
 
@@ -415,6 +423,7 @@ export default function TanksPage() {
                                             <TableHead className="text-right">Balance</TableHead>
                                             <TableHead>Reference / Notes</TableHead>
                                             <TableHead>Recorded By</TableHead>
+                                            <TableHead className="text-right">Actions</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -485,6 +494,20 @@ export default function TanksPage() {
                                                     <TableCell className="text-xs text-muted-foreground">
                                                         {tx.recordedBy?.name || tx.recordedBy?.username || "System"}
                                                     </TableCell>
+                                                    <TableCell className="text-right">
+                                                        {tx.type === "DELIVERY" ? (
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                onClick={() => handleEditDeliveryClick(tx)}
+                                                                title="Edit Delivery"
+                                                            >
+                                                                <HugeiconsIcon icon={PencilEdit01Icon} className="h-4 w-4" />
+                                                            </Button>
+                                                        ) : (
+                                                            <span className="text-xs text-muted-foreground">—</span>
+                                                        )}
+                                                    </TableCell>
                                                 </TableRow>
                                             )
                                         })}
@@ -506,8 +529,13 @@ export default function TanksPage() {
             <RecordTankDeliveryDialog
                 open={isDeliveryDialogOpen}
                 onOpenChange={setIsDeliveryDialogOpen}
-                onSuccess={() => setIsDeliveryDialogOpen(false)}
+                onSuccess={() => {
+                    setIsDeliveryDialogOpen(false)
+                    setSelectedDeliveryToEdit(null)
+                }}
                 tank={selectedTankForDelivery}
+                transactionToEdit={selectedDeliveryToEdit}
+                tanks={tanks}
             />
 
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
