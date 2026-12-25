@@ -86,12 +86,10 @@ export function TankLevelsPanel() {
                                 >
                                     <div className="flex items-center justify-between gap-2 text-sm">
                                         <div className="flex items-center gap-1.5 min-w-0">
-                                            <span className="font-semibold">{tank.code}</span>
-                                            {tank.fuel && (
-                                                <span className="text-xs text-muted-foreground truncate">
-                                                    · {tank.fuel.name}
-                                                </span>
-                                            )}
+                                            <span className="font-semibold shrink-0">{tank.code}</span>
+                                            <span className="text-xs text-muted-foreground truncate">
+                                                — {tank.name}{tank.fuel ? ` (${tank.fuel.name})` : ""}
+                                            </span>
                                             {isLow && (
                                                 <HugeiconsIcon
                                                     icon={Alert02Icon}
